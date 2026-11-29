@@ -19,7 +19,7 @@ export const FILES = [
 
 export function sourceDir(argv = process.argv, env = process.env) {
   const flag = argv.find((a) => a.startsWith("--from="));
-  return path.resolve(root, flag ? flag.slice(7) : env.APM_DESIGN_SYSTEM || path.join("..", "design-system"));
+  return path.resolve(root, flag ? flag.slice(7) : env.APM_DESIGN_SYSTEM || path.join("..", "..", "design-system"));
 }
 
 export function isDesignSystem(dir) {

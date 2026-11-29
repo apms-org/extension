@@ -11,7 +11,7 @@ npm install
 npm run build
 ```
 
-Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick `extension/dist`.
+Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick `extension/chrome/dist`.
 
 ## Connect
 
