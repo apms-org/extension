@@ -54,7 +54,9 @@ export function clientName() {
     }
   } else {
     const m = navigator.userAgent.match(/Chrome\/(\d+)/);
+    const f = navigator.userAgent.match(/Firefox\/(\d+)/);
     if (m) version = m[1];
+    else if (f) { browser = "Firefox"; version = f[1]; }
   }
   const platform = (d && d.platform) || (/Mac/.test(navigator.userAgent) ? "macOS" : /Windows/.test(navigator.userAgent) ? "Windows" : "Linux");
   return (browser + (version ? " " + version : "") + " on " + platform).slice(0, 80);
@@ -141,8 +143,14 @@ function onNativeMessage(msg) {
   w.resolve(answer(whole.status || 200, whole.body));
 }
 
+// pm registers no native host for Firefox, so its manifest leaves nativeMessaging out.
+function nativeAllowed() {
+  try { return (chrome.runtime.getManifest().permissions || []).includes("nativeMessaging"); } catch (e) { return true; }
+}
+
 function connectNative() {
   if (nport) return nport;
+  if (!nativeAllowed()) { linked = false; return null; }
   let p;
   try { p = chrome.runtime.connectNative(NATIVE_HOST); } catch (e) { linked = false; nativeError = String((e && e.message) || e); return null; }
   nport = p;

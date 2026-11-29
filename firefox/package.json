@@ -1,0 +1,12 @@
+{
+  "name": "apm-extension-firefox",
+  "productName": "APM for Firefox",
+  "private": true,
+  "type": "module",
+  "author": "aaravmaloo",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "zip": "node scripts/build.mjs --zip",
+    "lint": "node scripts/build.mjs && npx --yes web-ext@8 lint --source-dir dist"
+  }
+}

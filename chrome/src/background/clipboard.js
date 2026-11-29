@@ -1,3 +1,5 @@
+import { write, clear } from "../shared/clipboard-dom.js";
+
 const OFFSCREEN = "offscreen.html";
 const CLEAR_KEY = "apm.clip";
 let creating = null;
@@ -14,7 +16,13 @@ async function ensureOffscreen() {
   try { await creating; } finally { creating = null; }
 }
 
-function ask(msg) {
+// Firefox has no offscreen documents, but its background is a page with a DOM,
+// so the clipboard work runs right here.
+const inline = () => !chrome.offscreen && typeof document !== "undefined";
+
+async function ask(msg) {
+  if (inline()) return msg.t === "write" ? { ok: write(msg.text) } : clear(msg.expect);
+  await ensureOffscreen();
   return new Promise((resolve) => {
     chrome.runtime.sendMessage(Object.assign({ target: "offscreen" }, msg), (res) => {
       const err = chrome.runtime.lastError;
@@ -24,7 +32,6 @@ function ask(msg) {
 }
 
 export async function copy(text, clearAfter) {
-  await ensureOffscreen();
   const r = await ask({ t: "write", text: String(text == null ? "" : text) });
   if (!r.ok) return false;
   const secs = Number(clearAfter) || 0;
@@ -43,6 +50,5 @@ export async function clearIfUnchanged() {
   if (!pending) return;
   if (Date.now() < pending.when - 500) return;
   await chrome.storage.session.remove(CLEAR_KEY);
-  await ensureOffscreen();
   await ask({ t: "clear", expect: pending.text });
 }
