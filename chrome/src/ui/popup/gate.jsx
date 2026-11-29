@@ -152,17 +152,20 @@ export function NoVault({ onRetry }) {
   );
 }
 
+// pm makes you wait a little longer after each wrong password from the 4th on.
+const waitText = (secs) => secs < 60 ? secs + (secs === 1 ? " second" : " seconds") : Math.ceil(secs / 60) + (Math.ceil(secs / 60) === 1 ? " minute" : " minutes");
+
 function unlockError(r) {
   const d = r.data || {};
-  if (r.code === "wrong_password") return "Incorrect password." + (d.left != null ? " " + d.left + (d.left === 1 ? " attempt" : " attempts") + " left before recovery is required." : "");
-  if (r.code === "cooldown") return "Too many attempts. Try again in " + (d.wait || 30) + " seconds.";
-  if (r.code === "breach_lock") return "This vault is locked after repeated failed attempts. Use recovery in the APM app.";
+  if (r.code === "wrong_password") return "That password isn't right." + (d.wait > 0 ? " Try again in " + waitText(d.wait) + "." : "");
+  if (r.code === "cooldown") return "Too many wrong passwords. Try again in " + waitText(d.wait || 30) + ".";
+  if (r.code === "recovery_required") return "Too many wrong passwords. Recover the vault in the APM app.";
   return errorText(r);
 }
 
 export function Locked({ status, onUnlock }) {
   const [busy, setBusy] = React.useState(false);
-  const [err, setErr] = React.useState(status.cooldown ? "Too many attempts. Try again in " + status.cooldown + " seconds." : null);
+  const [err, setErr] = React.useState(status.cooldown ? "Too many wrong passwords. Try again in " + waitText(status.cooldown) + "." : null);
   const [shake, setShake] = React.useState(0);
   const [touch, setTouch] = React.useState(false);
   const touchOk = status.touchId && status.touchId.available && status.touchId.configured;
