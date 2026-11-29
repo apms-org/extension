@@ -91,7 +91,6 @@ function Main() {
         {tab === "codes" && <CodesTab space={space} />}
         {tab === "gen" && <GenTab />}
       </div>
-      <Foot />
     </>
   );
 }
@@ -127,18 +126,6 @@ function Head({ space, setSpace, onNew, onLock, onPasskeys }) {
         ]} />
       </div>
     </header>
-  );
-}
-
-function Foot() {
-  const { init } = usePopup();
-  const st = init.status;
-  return (
-    <footer className="px-foot">
-      <span className="live-dot" aria-hidden="true" />
-      <span className="px-foot-main">Connected to APM{st.version ? " " + st.version : ""}</span>
-      <span className="px-foot-end">{st.name || n(st.items || 0, "item")}</span>
-    </footer>
   );
 }
 
