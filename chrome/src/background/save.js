@@ -1,13 +1,19 @@
 import { post, enc } from "./bridge.js";
 import { getStatus, getItems, getSettings, blocks, invalidate, pauseSite } from "./state.js";
 import { loginsFor, parseUrl, baseDomain, isWebPage } from "../shared/domain.js";
-import { newSession, getSession, dropSession, toFrame, toPort, topFrame } from "./frames.js";
-import { lastFillOf, pwHash } from "./autofill.js";
+import { newSession, sessionsOf, toFrame, topFrame, dropSession } from "./frames.js";
+import { lastFillOf, pwHash, generatedOf } from "./autofill.js";
 import { optionsStrength } from "../shared/gen.js";
+import { sitesOf, newPending, mergePending, isLive, pendingFor, canShow, extendForShow, isGenerated, saveWebsite } from "../shared/pending.js";
 import { withIcons } from "./icons.js";
 
+// The login waiting for a save or update prompt, one per tab. It lives in memory and
+// chrome.storage.session (never local storage) so it survives the page reloading or
+// redirecting after the submit, and the service worker restarting.
 const pending = new Map();
 const SKEY = (tabId) => "apm.cand." + tabId;
+const SHOW_AFTER_SUBMIT = 900;
+const SHOW_AFTER_LOAD = 450;
 
 async function remember(tabId, p) {
   pending.set(tabId, p);
@@ -51,8 +57,10 @@ export async function onSubmitted(sender, msg) {
   if (!st.unlocked) return { ok: true };
   const u = parseUrl(sender.url);
   const username = String(msg.username || "").trim().slice(0, 256);
+  const hash = await pwHash(password);
   const lf = lastFillOf(tabId);
-  if (lf && lf.host === u.hostname && (!username || lf.username.toLowerCase() === username.toLowerCase()) && lf.pw === await pwHash(password)) return { ok: true };
+  if (lf && lf.host === u.hostname && (!username || lf.username.toLowerCase() === username.toLowerCase()) && lf.pw === hash) return { ok: true };
+  const generated = isGenerated(await generatedOf(tabId), hash, sender.url, Date.now());
   const { items } = await getItems(true);
   const logins = loginsFor(items, sender.url, s.matchMode);
   let kind = null;
@@ -70,26 +78,60 @@ export async function onSubmitted(sender, msg) {
     if (!s.offerUpdate) return { ok: true };
     kind = "update";
   } else {
-    if (!s.offerSave || !username) return { ok: true };
+    // A password APM generated is always offered, even when no username field was found:
+    // the prompt lets the user type one.
+    if (!s.offerSave || (!username && !generated)) return { ok: true };
     kind = "save";
   }
-  const p = { kind, tabId, host: u.hostname, origin: u.origin, url: sender.url, username, password, itemId: item ? item.id : null, at: Date.now(), shown: false, frameUrl: sender.url };
-  await remember(tabId, p);
-  setTimeout(() => { show(tabId, false); }, msg.navigating ? 2500 : 900);
+  const top = topFrame(tabId);
+  const now = Date.now();
+  const fields = { kind, tabId, host: u.hostname, origin: u.origin, website: saveWebsite(sender.url), url: sender.url, username, password, itemId: item ? item.id : null };
+  const prev = await recall(tabId);
+  await remember(tabId, mergePending(prev, newPending(fields, sitesOf(sender.url, top && top.url), now), now));
+  setTimeout(() => { show(tabId); }, SHOW_AFTER_SUBMIT);
   return { ok: true };
 }
 
-export async function show(tabId, fromHello) {
+// A new document loaded in the tab's top frame: show the pending prompt there when it
+// is on the same site, and drop it when the tab went somewhere else.
+export async function onPage(tabId, url) {
   const p = await recall(tabId);
-  if (!p || p.shown) return;
-  if (Date.now() - p.at > 90000) { await forget(tabId); return; }
+  if (!p) return;
+  if (!pendingFor(p, url, Date.now())) { await forget(tabId); return; }
+  setTimeout(() => { show(tabId); }, SHOW_AFTER_LOAD);
+}
+
+// remount: the page removed the prompt from the page it is on, so mount it there again.
+export async function show(tabId, remount) {
+  const p = await recall(tabId);
+  if (!p) return;
+  const now = Date.now();
+  if (!isLive(p, now)) { await forget(tabId); return; }
   const top = topFrame(tabId);
-  if (!top || !isWebPage(top.url)) return;
-  const s = newSession(p.kind, tabId, 0, { tabId });
-  const res = await toFrame(tabId, 0, { t: "bg:prompt", session: s.id, kind: p.kind });
+  if (!top || !isWebPage(top.url) || !canShow(p, top.url, now, remount)) return;
+  const onScreen = sessionsOf(tabId).some((x) => (x.kind === "save" || x.kind === "update") && x.data.pid === p.id && x.data.doc === top.doc);
+  if (onScreen) return;
+  const shown = extendForShow(p, now);
+  const s = newSession(p.kind, tabId, 0, { tabId, pid: p.id, doc: top.doc });
+  const res = await toFrame(tabId, 0, { t: "bg:prompt", session: s.id, kind: p.kind, hideIn: shown.until - now });
   if (!res || !res.ok) { dropSession(s.id); return; }
-  p.shown = true;
-  await remember(tabId, p);
+  await update(tabId, p.id, { until: shown.until, remounts: (p.remounts || 0) + (remount ? 1 : 0) });
+}
+
+async function update(tabId, pid, patch) {
+  const cur = await recall(tabId);
+  if (cur && cur.id === pid) await remember(tabId, Object.assign({}, cur, patch));
+}
+
+// The prompt in this session has been on screen MIN_VISIBLE_MS without a choice.
+export async function onSeen(s) {
+  if (s && s.data.pid) await update(s.tabId, s.data.pid, { seen: true });
+}
+
+// The page took the prompt's element out of the page while the login is still pending.
+export async function onLost(tabId) {
+  for (const x of sessionsOf(tabId)) if (x.kind === "save" || x.kind === "update") dropSession(x.id);
+  await show(tabId, true);
 }
 
 export async function promptInit(s) {
@@ -129,7 +171,7 @@ export async function promptAction(s, msg) {
   if (msg.t === "save") {
     const name = String(msg.name || "").trim();
     if (!name) return { ok: false, code: "invalid", error: "Give the login a name." };
-    const r = await post("/api/items", { type: "password", space: msg.space || "", f: { account: name, username: String(msg.username != null ? msg.username : p.username), password: p.password, website: p.host } });
+    const r = await post("/api/items", { type: "password", space: msg.space || "", f: { account: name, username: String(msg.username != null ? msg.username : p.username), password: p.password, website: p.website || p.host } });
     if (!r.ok) return r;
     invalidate();
     await forget(s.tabId);

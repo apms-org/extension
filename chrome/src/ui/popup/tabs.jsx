@@ -1,4 +1,4 @@
-import { A, cx, n, Overline, useToast, copiedToast, errorText, spaceLabel, LiveCode, GenPanel } from "../common/kit.jsx";
+import { A, cx, n, useToast, copiedToast, errorText, spaceLabel, servedCode, GenPanel } from "../common/kit.jsx";
 import { send } from "../common/rpc.js";
 import { usePopup } from "./ctx.js";
 import { getType, typeIcon, FILTERS } from "../../shared/types.js";
@@ -52,13 +52,13 @@ export function SiteTab({ matches, others, onOpen, onNew }) {
       )}
       {weak && <A.Callout tone="warning" title="Weak password">{weak.username || weak.title} has a password that is easy to guess. Change it on {tab.host}, and APM offers to update the login.</A.Callout>}
       {matches.length > 0 && <section className="sect">
-        <Overline count={matches.length}>Logins</Overline>
+        <A.Overline count={matches.length}>Logins</A.Overline>
         <div className="matches">
           {matches.map((it, i) => <Match key={it.id} it={it} primary={i === 0 && tab.hasForm} onOpen={() => onOpen(it.id)} onFill={() => fill(it)} canFill={tab.hasForm} push={push} />)}
         </div>
       </section>}
       {others.length > 0 && <section className="sect">
-        <Overline count={others.length}>Also for this site</Overline>
+        <A.Overline count={others.length}>Also for this site</A.Overline>
         {others.map((it) => <A.ItemRow key={it.id} title={it.title} subtitle={it.sub} icon={typeIcon(it)} src={it.icon} time={ago(it.used)} onClick={() => onOpen(it.id)} />)}
       </section>}
       {!matches.length && !others.length && <A.EmptyState icon="globe" title={"Nothing saved for " + tab.host}>Sign in as usual and APM offers to save the login, or save it now.</A.EmptyState>}
@@ -114,7 +114,7 @@ function Match({ it, primary, onOpen, onFill, canFill, push }) {
       {it.totpId && (
         <div className="match-code">
           <span className="match-code-label"><A.Icon name="timer" size={14} />One-time code</span>
-          <LiveCode fetcher={() => send("totp:get", { id: it.id })} deps={[it.id]} onCode={(c) => { codeRef.current = c; }} />
+          <A.TotpCode key={it.id} load={servedCode(() => send("totp:get", { id: it.id }))} onCode={(c) => { codeRef.current = c; }} />
           <A.IconButton icon="copy" label="Copy one-time code" size="xs" onClick={async () => copiedToast(push, "one-time code", await send("copy", { text: codeRef.current, secret: true }))} />
         </div>
       )}
@@ -148,7 +148,7 @@ export function VaultTab({ items, onOpen, onNew }) {
         if (!rows.length) return null;
         return (
           <section key={g} className="vgroup">
-            <div className="vgroup-head"><span>{g}</span><span className="ovl-count">{rows.length}</span></div>
+            <A.Overline className="vgroup-head" count={rows.length}>{g}</A.Overline>
             {rows.map((it) => <A.ItemRow key={it.id} title={it.title} subtitle={it.sub} icon={typeIcon(it)} src={it.icon} time={ago(ts(it))} favorite={it.fav} alert={it.health && (it.health.weak || (it.health.reused && it.health.reused.length)) ? "warning" : undefined} mono={it.type === "cloud" || it.type === "ssh_config"} onClick={() => onOpen(it.id)} />)}
           </section>
         );
@@ -204,8 +204,8 @@ export function CodesTab({ space }) {
   return (
     <div className="stack tight">
       <A.SearchField size="sm" value={q} onChange={setQ} placeholder={"Search " + n(list.codes.length, "code")} shortcut={null} />
-      {here.length > 0 && <section className="sect"><Overline count={here.length}>For {host}</Overline>{here.map((c) => <Row key={c.id} c={c} />)}</section>}
-      {rest.length > 0 && <section className="sect"><Overline count={rest.length}>{here.length ? "All codes" : "Codes"}</Overline>{rest.map((c) => <Row key={c.id} c={c} />)}</section>}
+      {here.length > 0 && <section className="sect"><A.Overline count={here.length}>For {host}</A.Overline>{here.map((c) => <Row key={c.id} c={c} />)}</section>}
+      {rest.length > 0 && <section className="sect"><A.Overline count={rest.length}>{here.length ? "All codes" : "Codes"}</A.Overline>{rest.map((c) => <Row key={c.id} c={c} />)}</section>}
       {!codes.length && <A.EmptyState icon="timer" title={list.codes.length ? "No codes match \"" + q + "\"" : "No one-time codes yet"}>{list.codes.length ? "Search looks at names and websites." : "Add an authenticator in the APM app with its setup key, and its codes show up here."}</A.EmptyState>}
     </div>
   );

@@ -1,4 +1,4 @@
-import { A, cx, Colorized, errorText, spaceLabel } from "../common/kit.jsx";
+import { A, cx, errorText, spaceLabel } from "../common/kit.jsx";
 import { framePort, sessionFromHash, watchSize } from "../common/rpc.js";
 import { agoLong, n } from "../../shared/time.js";
 
@@ -14,8 +14,17 @@ function App() {
       init: (m) => { if (!m.data || !m.data.ok) { port.current.close(); return; } setData(m.data); }
     });
     const onKey = (e) => { if (e.key === "Escape") port.current.close(); };
+    // The save and update notes stay up while the pointer is on them; the page cannot see that, so tell the content script.
+    const over = () => port.current.tell("hover", { on: true });
+    const out = () => port.current.tell("hover", { on: false });
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.documentElement.addEventListener("mouseenter", over);
+    document.documentElement.addEventListener("mouseleave", out);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.documentElement.removeEventListener("mouseenter", over);
+      document.documentElement.removeEventListener("mouseleave", out);
+    };
   }, []);
 
   React.useEffect(() => {
@@ -66,7 +75,7 @@ function Masked({ port, length }) {
   return (
     <div className="np-pw">
       <span className="np-pw-label small">Password</span>
-      <span className="np-pw-v mono">{shown && v != null ? <Colorized value={v} /> : "•".repeat(Math.min(Math.max(length || 12, 8), 18))}</span>
+      <span className="np-pw-v mono">{shown && v != null ? <A.Colorized value={v} /> : "•".repeat(Math.min(Math.max(length || 12, 8), 18))}</span>
       <A.IconButton icon={shown ? "eye-off" : "eye"} label={shown ? "Hide" : "Reveal"} size="xs" onClick={toggle} />
     </div>
   );
@@ -113,7 +122,7 @@ function Save({ data, port }) {
         <A.Button size="sm" variant="primary" type="submit" loading={busy}>Save</A.Button>
       </>}>
         <div className="np-grid">
-          <A.Input id="sp-name" size="sm" label="Name" value={name} onChange={(e) => { setName(e.target.value); setErr(null); }} invalid={taken} autoFocus />
+          <A.Input id="sp-name" size="sm" label="Name" value={name} onChange={(e) => { setName(e.target.value); setErr(null); }} invalid={taken} />
           <A.Select id="sp-space" size="sm" label="Space" value={space} onChange={setSpace} options={spaces.map((s) => ({ value: s, label: spaceLabel(s) }))} />
         </div>
         <A.Input id="sp-user" size="sm" label="Username" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" spellCheck={false} />
@@ -165,12 +174,15 @@ function Update({ data, port }) {
   );
 }
 
-function SheetFrame({ title, children, onCancel }) {
+function SheetFrame({ title, children, onCancel, actions }) {
   return (
     <div className="sheet" role="dialog" aria-label={title}>
       <div className="sheet-head">
         <A.Mark tile size={32} />
-        <A.IconButton icon="x" label="Cancel" size="sm" onClick={onCancel} />
+        <span className="sheet-actions">
+          {actions}
+          <A.IconButton icon="x" label="Cancel" size="sm" onClick={onCancel} />
+        </span>
       </div>
       {children}
     </div>
@@ -218,18 +230,20 @@ function LockedSheet({ data, port, what, cancel }) {
   );
 }
 
-function PickRow({ it, on, onClick, children }) {
-  const body = [
-    <A.ItemIcon key="i" name={it.title} src={it.icon || undefined} />,
-    <span key="t" className="row-text"><span className="row-title">{it.title}</span><span className="row-sub">{it.username || "No username"} · {spaceLabel(it.space || "")}{it.passkeys ? " · " + n(it.passkeys, "passkey") : ""}</span></span>
-  ];
-  if (children) return <div className="pick is-on static">{body}{children}</div>;
+function PickRow({ icon, title, sub, on, onClick }) {
+  const body = [icon, <span key="t" className="row-text"><span className="row-title">{title}</span><span className="row-sub">{sub}</span></span>];
+  if (!onClick) return <div className="pick static">{body}</div>;
   return (
     <button type="button" className={cx("pick", on && "is-on")} onClick={onClick}>
       {body}
       <span className="pick-mark">{on && <A.Icon name="check" size={14} strokeWidth={2.25} />}</span>
     </button>
   );
+}
+
+function loginRow(it) {
+  const sub = [it.username || "No username", it.space ? spaceLabel(it.space) : "", it.passkeys ? n(it.passkeys, "passkey") : ""].filter(Boolean).join(" · ");
+  return { icon: <A.ItemIcon key="i" name={it.title} src={it.icon || undefined} />, title: it.title, sub };
 }
 
 function PasskeyCreate({ data, port, reinit }) {
@@ -271,45 +285,40 @@ function PasskeyCreate({ data, port, reinit }) {
       </SheetFrame>
     );
   }
-  const filtered = q.trim() ? all.filter((i) => (i.title + " " + (i.username || "")).toLowerCase().includes(q.trim().toLowerCase())) : suggested.length ? suggested : all.slice(0, 6);
+  const isNew = pick === "new" || !chosen;
+  const t = q.trim().toLowerCase();
+  const hits = t ? all.filter((i) => (i.title + " " + (i.username || "")).toLowerCase().includes(t)).slice(0, 6) : suggested;
+  const choose = (id) => { setPick(id); setOpen(false); setQ(""); setErr(null); };
+  const close = () => { setOpen(false); setQ(""); };
+  const newRow = { icon: <span key="i" className="apm-tile apm-tile-md"><A.Icon name="plus" size={16} /></span>, title: "New login for " + data.rpId, sub: userName || "Holds only this passkey" };
+  const card = isNew ? { icon: <A.ItemIcon key="i" name={siteTitle} src={data.icon || undefined} />, title: siteTitle, sub: [userName, "new login"].filter(Boolean).join(" · ") } : loginRow(chosen);
+  const spaces = [""].concat((data.spaces || []).map((s) => s.name).filter(Boolean));
   return (
-    <SheetFrame title="Save a passkey" onCancel={abort}>
+    <SheetFrame title="Save a passkey" onCancel={abort} actions={<A.IconButton icon="globe" label="Use this browser instead" tipSide="left" size="sm" onClick={cancel} disabled={busy || !!done} />}>
       <div className="title-2">Save a passkey for {data.rpId}</div>
-      <p className="small muted">{siteTitle} wants to create a passkey{userName ? " for " + userName : ""}. APM keeps it in your vault, so it works in every browser you pair.</p>
-      <div className="sheet-label small">Save to</div>
       {!open ? (
-        pick === "new" || !chosen ? (
-          <div className="pick is-on static">
-            <span className="apm-tile apm-tile-md"><A.Icon name="plus" size={16} /></span>
-            <span className="row-text"><span className="row-title">New login for {data.rpId}</span><span className="row-sub">{userName || "Holds only this passkey"} · {spaceLabel(space)}</span></span>
-            <A.Button size="sm" variant="ghost" onClick={() => setOpen(true)}>Change</A.Button>
-          </div>
-        ) : (
-          <PickRow it={chosen} on><A.Button size="sm" variant="ghost" onClick={() => setOpen(true)}>Change</A.Button></PickRow>
-        )
+        <>
+          <PickRow {...card} />
+          <div className="small"><A.Button variant="link" onClick={() => setOpen(true)} disabled={busy || !!done}>{isNew ? "Add it to a login you already have" : "Choose a different login"}</A.Button></div>
+        </>
       ) : (
         <>
-          {all.length > 6 && <A.SearchField size="sm" placeholder="Search logins" value={q} onChange={setQ} shortcut={null} autoFocus />}
+          <A.SearchField size="sm" placeholder="Search your logins" value={q} onChange={setQ} shortcut={null} autoFocus />
           <div className="sheet-list">
-            {filtered.map((i) => <PickRow key={i.id} it={i} on={pick === i.id} onClick={() => { setPick(i.id); setOpen(false); setErr(null); }} />)}
-            <button type="button" className={cx("pick", pick === "new" && "is-on")} onClick={() => { setPick("new"); setOpen(false); setErr(null); }}>
-              <span className="apm-tile apm-tile-md"><A.Icon name="plus" size={16} /></span>
-              <span className="row-text"><span className="row-title">New login for {data.rpId}</span><span className="row-sub">Holds only this passkey</span></span>
-              <span className="pick-mark">{pick === "new" && <A.Icon name="check" size={14} strokeWidth={2.25} />}</span>
-            </button>
+            <PickRow {...newRow} on={isNew} onClick={() => choose("new")} />
+            {hits.map((i) => <PickRow key={i.id} {...loginRow(i)} on={pick === i.id} onClick={() => choose(i.id)} />)}
           </div>
+          {!t && !suggested.length && <p className="caption sheet-hint">No login for {data.rpId} yet. Type to find one you have.</p>}
+          {t && !hits.length && <p className="caption sheet-hint">No logins match "{q.trim()}".</p>}
+          <div className="small"><A.Button variant="link" onClick={close}>{isNew ? "Keep the new login" : "Keep " + chosen.title}</A.Button></div>
         </>
-      )}
-      {pick === "new" && !open && (data.spaces || []).length > 0 && (
-        <A.Select id="pk-space" size="sm" label="Space" value={space} onChange={setSpace} options={[""].concat(data.spaces.map((s) => s.name).filter(Boolean)).map((s) => ({ value: s, label: spaceLabel(s) }))} />
       )}
       {err && <p className="caption np-err"><A.Icon name="circle-alert" size={14} />{err}</p>}
       <div className="sheet-foot">
-        <A.Button variant="ghost" size="sm" onClick={cancel} disabled={busy || !!done}>Use this browser instead</A.Button>
+        {isNew && !open && spaces.length > 1 && <A.Select id="pk-space" icon="folder" ariaLabel="Space" className="sheet-space" value={space} onChange={setSpace} options={spaces.map((s) => ({ value: s, label: spaceLabel(s) }))} />}
         <span className="np-spacer" />
-        <A.Button variant="primary" icon={done ? "check" : "fingerprint"} loading={busy} disabled={!!done} onClick={save}>{done ? "Saved" : "Save passkey"}</A.Button>
+        <A.Button variant="primary" icon={done ? "check" : "fingerprint"} loading={busy} disabled={!!done || open} onClick={save}>{done ? "Saved" : "Save passkey"}</A.Button>
       </div>
-      <div className="sheet-mono mono-small">ES256 · P-256 · kept in APM, not in Chrome</div>
     </SheetFrame>
   );
 }

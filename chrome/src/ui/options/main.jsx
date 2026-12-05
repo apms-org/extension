@@ -76,7 +76,7 @@ function App() {
   const live = st.paired && st.reachable;
   return (
     <Ctx.Provider value={{ st, settings, patch, conn, pairing, reload: load }}>
-      <ToastHost className="opt-toasts">
+      <ToastHost placement="bottom-end">
         <div className={cx("opt", narrow && "is-narrow")}>
           <aside className="opt-side">
             <div className="opt-brand"><A.Mark tile size={28} /><span><b>APM for Chrome</b><span className="mono-small muted">v{chrome.runtime.getManifest().version}</span></span></div>
@@ -136,7 +136,7 @@ function Welcome({ onClose }) {
           <p className="small muted">{done ? "This browser is paired with APM. Click the APM icon in the toolbar, or focus a login field on any site." : "The extension fills from your vault through the APM app, or through pm when the app is closed. Open the app, or link this browser once, and it connects by itself."}</p>
         </div>
       </div>
-      <ol className="steps welcome-steps">
+      <ol className="steps">
         <li className={cx(st.reachable && "is-done")}><span className="step-n">{st.reachable ? <A.Icon name="check" size={12} strokeWidth={2.5} /> : "1"}</span><span>Open the APM app, or run this once in a terminal so the browser can start pm without the app:</span></li>
         {!st.reachable && <li className="steps-cmd"><A.Command block cmd={LINK_CMD} label="Copy the command" /></li>}
         <li className={cx(st.paired && "is-done")}><span className="step-n">{st.paired ? <A.Icon name="check" size={12} strokeWidth={2.5} /> : "2"}</span><span>The extension pairs itself. Check the code, then choose <b>Connect</b> in the app or answer <b>y</b> in the terminal.</span></li>

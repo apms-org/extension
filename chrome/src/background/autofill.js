@@ -5,9 +5,12 @@ import { sha256, toB64u } from "../shared/b64.js";
 import { generate } from "../shared/gen.js";
 import { framesOf, topFrame, toFrame } from "./frames.js";
 import { copy } from "./clipboard.js";
+import { sitesOf } from "../shared/pending.js";
 
 const lastFill = new Map();
 const pendingOtp = new Map();
+const generated = new Map();
+const GKEY = (tabId) => "apm.gen." + tabId;
 
 export const clipSeconds = (st) => {
   const v = Number(st && st.settings && st.settings.clipboard);
@@ -33,6 +36,25 @@ export function otpPendingOf(tabId) {
 export function forgetTabFill(tabId) {
   lastFill.delete(tabId);
   pendingOtp.delete(tabId);
+  generated.delete(tabId);
+  chrome.storage.session.remove(GKEY(tabId)).catch(() => {});
+}
+
+// Only a hash of the generated password is kept, in memory and session storage, to
+// tell later whether a submitted password is the one APM generated.
+async function rememberGenerated(tabId, frameUrl, value) {
+  const g = { hash: await pwHash(value), sites: sitesOf(frameUrl, tabUrlOf(tabId)), at: Date.now() };
+  generated.set(tabId, g);
+  try { await chrome.storage.session.set({ [GKEY(tabId)]: g }); } catch (e) {}
+}
+
+export async function generatedOf(tabId) {
+  if (generated.has(tabId)) return generated.get(tabId);
+  try {
+    const r = await chrome.storage.session.get(GKEY(tabId));
+    if (r[GKEY(tabId)]) { generated.set(tabId, r[GKEY(tabId)]); return r[GKEY(tabId)]; }
+  } catch (e) {}
+  return null;
 }
 
 export function gateFor(frame, tabUrl, settings) {
@@ -144,7 +166,10 @@ export async function fillPassword(tabId, value, frameId) {
   if (!frames.length && frameId == null) { await refreshFrames(tabId); frames = candidateFrames(tabId, "newpw"); }
   for (const f of frames) {
     const res = await toFrame(tabId, f.frameId, { t: "bg:fill-password", password: value });
-    if (res && res.ok) return { ok: true, count: res.count || 1 };
+    if (res && res.ok) {
+      await rememberGenerated(tabId, f.url, value);
+      return { ok: true, count: res.count || 1 };
+    }
   }
   return { ok: false, code: "nofields", error: "Click a password field on the page first." };
 }

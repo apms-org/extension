@@ -202,7 +202,6 @@ export function Locked({ status, onUnlock }) {
         </>}
       </div>
       <p className="lock-note caption">{status.via === "native" ? "Your password goes to pm on this computer through the browser's native messaging. The extension never keeps it." : "Your password goes to the APM app over the paired loopback bridge. The extension never keeps it."}</p>
-      <div className="lock-foot mono-small">XChaCha20-Poly1305 · Argon2id</div>
     </div>
   );
 }

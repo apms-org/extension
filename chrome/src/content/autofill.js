@@ -1,4 +1,5 @@
 import { MARK } from "apm:mark";
+import { MIN_VISIBLE_MS, mayHide } from "../shared/pending.js";
 
 (() => {
   if (!globalThis.chrome || !chrome.runtime || !chrome.runtime.id) return;
@@ -24,6 +25,9 @@ import { MARK } from "apm:mark";
   let marks = null;
   let lastContext = null;
   let lastSubmit = { key: "", at: 0 };
+  let greeted = false;
+  // The password APM generated and filled on this page, until it was sent for saving.
+  let gen = null;
 
   const send = (msg) => new Promise((resolve) => {
     try {
@@ -150,12 +154,15 @@ import { MARK } from "apm:mark";
       }
       paintMarks();
       if (menu && !menu.field.isConnected) closeMenu();
+      if (genGone()) flushGen("gone");
     }, force ? 0 : 350);
   }
 
   async function hello() {
     const c = JSON.parse(counts || "{}");
-    const r = await send({ t: "cs:hello", username: !!c.username, password: !!c.password, otp: !!c.otp, newpw: !!c.newpw });
+    const fresh = !greeted;
+    greeted = true;
+    const r = await send({ t: "cs:hello", fresh, username: !!c.username, password: !!c.password, otp: !!c.otp, newpw: !!c.newpw });
     if (r && r.ok) {
       state = { on: r.on, unlocked: r.unlocked, settings: r.settings || state.settings };
       paintMarks();
@@ -369,6 +376,8 @@ import { MARK } from "apm:mark";
     const targets = fieldsIn(group).filter((f) => f.type === "password" && kinds.get(f) === "newpw");
     const list = targets.length ? targets : [anchor];
     list.forEach((f) => setValue(f, value));
+    gen = { value, field: list[0], snap: null, sent: false };
+    noteGen();
     return { ok: true, count: list.length };
   }
 
@@ -378,14 +387,16 @@ import { MARK } from "apm:mark";
   }
 
   function capture(group, how) {
+    const d = readForm(group);
+    if (d) sendSubmit(Object.assign(d, { how }));
+  }
+
+  function readForm(group) {
     const fields = fieldsIn(group);
     const pws = fields.filter((f) => f.type === "password" && f.value);
     const userField = pws.length ? usernameFor(pws[0], fields) : fields.find((f) => kinds.get(f) === "username" && f.value);
     const username = userField && userField.value ? userField.value : "";
-    if (!pws.length) {
-      if (username && (kinds.get(userField) === "username")) sendSubmit({ username, password: "", how });
-      return;
-    }
+    if (!pws.length) return username && kinds.get(userField) === "username" ? { username, password: "" } : null;
     let password = pws[0].value;
     let change = false;
     let newPassword = false;
@@ -395,17 +406,44 @@ import { MARK } from "apm:mark";
       if (current && fresh.length) { password = fresh[0].value; change = true; }
       else { password = fresh[fresh.length - 1].value; newPassword = true; }
     } else if (kinds.get(pws[0]) === "newpw") newPassword = true;
-    sendSubmit({ username, password, change, newPassword, how });
+    return { username, password, change, newPassword };
   }
 
   function sendSubmit(d) {
     const key = d.username + "\u0000" + d.password;
     if (key === lastSubmit.key && Date.now() - lastSubmit.at < 1500) return;
     lastSubmit = { key, at: Date.now() };
+    if (gen && d.password === gen.value) gen.sent = true;
     send(Object.assign({ t: "cs:submitted" }, d));
   }
 
-  function mountPrompt(session, kind) {
+  // Keeps a copy of the form holding the generated password, so it can still be offered
+  // for saving when the page clears or removes the form before submit detection saw it.
+  function noteGen() {
+    if (!gen || gen.sent) return;
+    if (!gen.field.isConnected || !visible(gen.field)) {
+      const again = fieldsIn(document).find((f) => f.value === gen.value);
+      if (!again) return;
+      gen.field = again;
+    }
+    const d = readForm(groupOf(gen.field));
+    if (d && d.password === gen.value) gen.snap = d;
+  }
+
+  // Fallback for generated passwords: the page navigated, unloaded, or took the form
+  // away without a submit APM recognised. Offer what the form last held.
+  function flushGen(how) {
+    if (!gen || gen.sent) return;
+    noteGen();
+    if (gen.snap) sendSubmit(Object.assign({}, gen.snap, { how }));
+  }
+
+  function genGone() {
+    if (!gen || gen.sent || (gen.field.isConnected && visible(gen.field))) return false;
+    return !fieldsIn(document).some((f) => f.value === gen.value);
+  }
+
+  function mountPrompt(session, kind, hideIn) {
     const corner = kind === "save" || kind === "update" || kind === "toast";
     const slot = corner ? (kind === "toast" ? "toast" : "note") : "sheet";
     if (prompts[slot]) prompts[slot].host.remove();
@@ -421,7 +459,38 @@ import { MARK } from "apm:mark";
     }
     prompts[slot] = p;
     placePrompt(p);
+    if (kind === "save" || kind === "update") keepNote(p, hideIn);
     return p;
+  }
+
+  // The save or update note stays at least MIN_VISIBLE_MS, and after its time is up it
+  // hides only while the pointer is off it and focus is outside it.
+  function keepNote(p, hideIn) {
+    p.shownAt = Date.now();
+    p.hover = false;
+    const due = p.shownAt + Math.max(MIN_VISIBLE_MS, Number(hideIn) || 0);
+    const check = () => {
+      if (prompts.note !== p) return;
+      const now = Date.now();
+      const focus = document.activeElement === p.host;
+      if (now >= due && mayHide({ shownAt: p.shownAt, now, hover: p.hover, focus })) {
+        dropPrompt(p.session);
+        send({ t: "cs:closed", session: p.session });
+        return;
+      }
+      setTimeout(check, Math.max(1000, due - now));
+    };
+    setTimeout(check, due - p.shownAt);
+    setTimeout(() => { if (prompts.note === p) send({ t: "cs:prompt-seen", session: p.session }); }, MIN_VISIBLE_MS);
+  }
+
+  // The page took the note out of the document (some frameworks replace what they do
+  // not own): forget it here and let the background mount it again.
+  function checkNoteLost() {
+    const p = prompts.note;
+    if (!p || p.host.isConnected || !(p.kind === "save" || p.kind === "update")) return;
+    prompts.note = null;
+    send({ t: "cs:prompt-lost" });
   }
 
   function placePrompt(p) {
@@ -482,6 +551,13 @@ import { MARK } from "apm:mark";
         respond({ ok: true });
         return;
       }
+      case "bg:hover": {
+        // The page never sees pointer events over the extension frame, so the frame reports them.
+        const p = findPrompt(msg.session);
+        if (p) p.hover = !!msg.on;
+        respond({ ok: true });
+        return;
+      }
       case "bg:close": {
         if (menu && menu.session === msg.session) closeMenu(false);
         dropPrompt(msg.session);
@@ -490,7 +566,7 @@ import { MARK } from "apm:mark";
       }
       case "bg:prompt": {
         if (!TOP) { respond({ ok: false }); return; }
-        mountPrompt(msg.session, msg.kind);
+        mountPrompt(msg.session, msg.kind, msg.hideIn);
         respond({ ok: true });
         return;
       }
@@ -608,10 +684,16 @@ import { MARK } from "apm:mark";
     capture(group, "click");
   }, true);
 
+  document.addEventListener("input", () => { if (gen && !gen.sent) noteGen(); }, true);
+  // The page only gets mouse moves when the pointer is off the note's frame.
+  document.addEventListener("mousemove", () => { if (prompts.note) prompts.note.hover = false; }, true);
+  window.addEventListener("pagehide", () => flushGen("unload"));
+  if (window.navigation) window.navigation.addEventListener("navigate", () => flushGen("navigate"));
+
   window.addEventListener("scroll", onViewport, true);
   window.addEventListener("resize", onViewport, true);
 
-  const mo = new MutationObserver(() => rescan(false));
+  const mo = new MutationObserver(() => { checkNoteLost(); rescan(false); });
   mo.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["type", "style", "class", "hidden", "autocomplete"] });
 
   rescan(true);

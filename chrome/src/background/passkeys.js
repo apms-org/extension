@@ -169,7 +169,10 @@ export async function sheetInit(s) {
       const suggested = loginsFor(logins, c.ctx.origin, s2.matchMode).concat(loginsFor(logins, "https://" + c.rpId, s2.matchMode)).filter((i) => !seen.has(i.id) && seen.add(i.id));
       const byUser = suggested.filter((i) => base.user.name && (i.username || "").toLowerCase() === base.user.name.toLowerCase());
       const view = (i) => ({ id: i.id, title: i.title, username: i.username, space: i.space, passkeys: i.passkeys, icon: i.icon || "" });
-      base.suggested = (await withIcons(byUser.length ? byUser.concat(suggested.filter((i) => !byUser.includes(i))) : suggested, 800)).map(view);
+      const h = hostKey("https://" + c.rpId);
+      const [withLogos, rpIcons] = await Promise.all([withIcons(byUser.length ? byUser.concat(suggested.filter((i) => !byUser.includes(i))) : suggested, 800), h ? iconsFor([h], 800) : {}]);
+      base.suggested = withLogos.map(view);
+      base.icon = (h && rpIcons[h]) || "";
       base.logins = (await withIcons(logins.filter((i) => !suggested.includes(i)), 0)).map(view);
       base.spaces = spaces;
       base.defaultSpace = s2.saveSpace && s2.saveSpace !== "ask" && spaces.some((x) => x.name === s2.saveSpace) ? s2.saveSpace : "";

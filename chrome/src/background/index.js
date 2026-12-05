@@ -2,7 +2,7 @@ import { get, post, enc, setToken, loadToken, clientName, getPort, setPort, pair
 import { getStatus, setStatus, getItems, getSettings, setSettings, getExcluded, setExcluded, getGen, setGen, getSpace, setSpace, invalidate, onStatusChange, blocks, ruleFor, pauseSite, resumeSite, stateKey, cachedItems } from "./state.js";
 import { isExtPage, isContent, noteFrame, framesOf, topFrame, forgetTab, resetTab, allTabIds, newSession, getSession, dropSession, attachPort, toFrame, toPort, sessionsOf } from "./frames.js";
 import { fillItem, fillBest, fillPassword, generateAndFill, fillOtp, otpItemFor, totpFor, matchesFor, orderForTab, gateFor, clipSeconds, copyOtpForTab, forgetTabFill, lastFillOf } from "./autofill.js";
-import { onSubmitted, show as showPrompt, promptInit, promptAction, forget as forgetPrompt } from "./save.js";
+import { onSubmitted, onPage, onSeen, onLost, promptInit, promptAction, forget as forgetPrompt } from "./save.js";
 import { onRelay, onRelayGone, sheetInit, sheetAction, conditionalFor, conditionalPick, passkeyView, onConditional } from "./passkeys.js";
 import { copy, clearIfUnchanged } from "./clipboard.js";
 import { iconsFor, withIcons, clearIcons } from "./icons.js";
@@ -231,8 +231,6 @@ async function extApi(msg, sender) {
     case "totp:list": return get("/api/totp");
     case "totp:get": return totpFor(msg.id);
     case "passkeys:list": return get("/api/passkeys");
-    case "passkeys:rename": return mutate("/api/passkeys/rename", { credentialId: msg.credentialId, label: msg.label });
-    case "passkeys:remove": return mutate("/api/passkeys/remove", { credentialId: msg.credentialId });
     case "fill:item": {
       const tab = await tabInfo(msg.tabId);
       if (!tab) return { ok: false, code: "nofields", error: "Open a site first." };
@@ -313,7 +311,7 @@ async function contentApi(msg, sender) {
     case "cs:hello": {
       noteFrame(sender, { password: !!msg.password, username: !!msg.username, otp: !!msg.otp, newpw: !!msg.newpw });
       const [st, s] = await Promise.all([getStatus(), getSettings()]);
-      if (sender.frameId === 0) { paintBadge(tabId); if (msg.fresh) setTimeout(() => showPrompt(tabId, true), 450); }
+      if (sender.frameId === 0) { paintBadge(tabId); if (msg.fresh) onPage(tabId, sender.url); }
       const paused = await blocks(sender.url, "fill");
       return { ok: true, on: !!st.paired && !!st.reachable && !paused, unlocked: !!st.unlocked, settings: contentSettings(s) };
     }
@@ -325,6 +323,8 @@ async function contentApi(msg, sender) {
     }
     case "cs:menu": return openMenu(sender, msg);
     case "cs:submitted": return onSubmitted(sender, msg);
+    case "cs:prompt-seen": { const s = getSession(msg.session); if (s && s.tabId === tabId) await onSeen(s); return { ok: true }; }
+    case "cs:prompt-lost": { if (sender.frameId === 0) await onLost(tabId); return { ok: true }; }
     case "cs:closed": { const s = getSession(msg.session); if (s && s.tabId === tabId) dropSession(s.id); return { ok: true }; }
     case "cs:key": {
       const s = getSession(msg.session);
@@ -503,6 +503,7 @@ chrome.runtime.onConnect.addListener((port) => {
       if (!s || getSession(s.id) !== s) return;
       if (msg.t === "ping") return;
       if (msg.t === "resize") { toFrame(s.tabId, s.frameId, { t: "bg:size", session: s.id, height: msg.height, width: msg.width }); return; }
+      if (msg.t === "hover") { toFrame(s.tabId, s.frameId, { t: "bg:hover", session: s.id, on: !!msg.on }); return; }
       if (msg.t === "close") {
         if (s.kind === "save" || s.kind === "update") forgetPrompt(s.tabId);
         dropSession(s.id, true);

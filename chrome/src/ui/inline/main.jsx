@@ -1,4 +1,4 @@
-import { A, cx, Colorized, LiveCode, GenPanel, errorText, spaceLabel } from "../common/kit.jsx";
+import { A, cx, servedCode, GenPanel, errorText, spaceLabel } from "../common/kit.jsx";
 import { framePort, sessionFromHash, watchSize } from "../common/rpc.js";
 import { generate, optionsStrength, GEN_DEFAULTS } from "../../shared/gen.js";
 
@@ -144,7 +144,7 @@ function Otp({ data, act, port, keyFn }) {
       <button type="button" className="im-row im-otp is-active" onClick={run}>
         <A.ItemIcon name={data.item.title} src={data.item.icon || undefined} size="sm" />
         <span className="row-text"><span className="row-title">{data.item.username || data.item.title}</span><span className="row-sub">{data.item.title} · {spaceLabel(data.item.space || "")}</span></span>
-        <LiveCode fetcher={() => port.ask("totp", { id: data.item.id })} deps={[data.item.id]} />
+        <A.TotpCode key={data.item.id} load={servedCode(() => port.ask("totp", { id: data.item.id }))} />
       </button>
       {data.recent && <div className="im-note caption">Matched because you filled this login on {data.host} a moment ago.</div>}
     </>
@@ -165,9 +165,9 @@ function NewPassword({ data, act, port, keyFn, close }) {
       <Head host={data.host} right={<A.IconButton icon="x" label="Close" size="xs" onClick={close} />} />
       {!more ? (
         <div className="im-gen-body">
-          <div className="im-gen-title small-medium">Use a strong password</div>
+          <div className="small-medium">Use a strong password</div>
           <div className="im-gen-out">
-            <span className="mono im-gen-v" key={spin}><Colorized value={v} /></span>
+            <span className="mono im-gen-v" key={spin}><A.Colorized value={v} /></span>
             <A.IconButton icon="refresh-cw" label="Generate another" size="xs" onClick={() => { setV(generate(o)); setSpin(spin + 1); }} />
           </div>
           <A.StrengthMeter key={"s" + spin} score={s.score} bits={s.bits} detail={s.detail} />
@@ -178,7 +178,7 @@ function NewPassword({ data, act, port, keyFn, close }) {
         </div>
       ) : (
         <div className="im-gen-body">
-          <GenPanel compact initial={o} onChange={(x) => { setO(x); clearTimeout(save.current); save.current = setTimeout(() => port.ask("gen:set", { gen: x }), 300); }} onUse={(val) => fill(val)} useLabel="Fill password" />
+          <GenPanel compact basic initial={o} onChange={(x) => { setO(x); clearTimeout(save.current); save.current = setTimeout(() => port.ask("gen:set", { gen: x }), 300); }} onUse={(val) => fill(val)} useLabel="Fill password" />
         </div>
       )}
       <div className="im-note caption">APM offers to save it to your vault when you submit the form.</div>

@@ -24,7 +24,7 @@ Open the APM app, or run `pm extension link` once in a terminal. The extension f
 
 ## What it does
 
-- Toolbar popup: logins for this site, the whole vault by space and type, live one-time codes, the password generator, passkeys, unlock with password or Touch ID.
+- Toolbar popup: logins for this site, the whole vault by space and type, live one-time codes, the password generator, unlock with password or Touch ID.
 - Website logos: the popup, the menu on the page and the passkey sheets show each site's logo, fetched by the APM app from the site itself and cached. Logins can hold several websites; add one from the popup, or choose Fill and remember when a login is saved for another site.
 - On the page: a menu under login, one-time code and new password fields, the APM mark inside fields, save and update prompts after you sign in, and passkey sheets. All of it renders in extension frames inside closed shadow roots, so the page cannot read it.
 - Passkeys: APM creates and signs with P-256 keys stored in the vault. The extension builds `clientDataJSON` from the real frame origin and refuses an `rpId` that does not belong to it.
@@ -43,5 +43,3 @@ node scripts/build.mjs --port=41533 --out=/tmp/apm-ext   # a build that looks fo
 ```
 
 The UI uses the APM design system (`vendor/design-system`) with React from the same folder. The styles for every surface (the popup, the menu on the page, the prompts, the passkey sheets and the options page) come from the design system's `patterns/extension.css`; `src/ui/css/ui.css` only sizes the pages. Change a surface in the design system, then run `npm run ds:sync`. Nothing is fetched from the network.
-
-`prototype/` holds the clickable design prototype. It is not shipped.

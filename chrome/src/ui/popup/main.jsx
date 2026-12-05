@@ -1,8 +1,8 @@
-import { A, cx, n, Overline, ToastHost, useToast, copiedToast, errorText, spaceLabel } from "../common/kit.jsx";
+import { A, cx, n, ToastHost, useToast, copiedToast, errorText, spaceLabel } from "../common/kit.jsx";
 import { send } from "../common/rpc.js";
 import { Pair, Offline, NoVault, Locked } from "./gate.jsx";
 import { SiteTab, VaultTab, CodesTab, GenTab } from "./tabs.jsx";
-import { Detail, NewLogin, Passkeys } from "./views.jsx";
+import { Detail, NewLogin } from "./views.jsx";
 import { Ctx, usePopup } from "./ctx.js";
 import { iconHost } from "../../shared/iconkey.js";
 
@@ -30,7 +30,7 @@ function App() {
   if (!init) return <div className="px" aria-busy="true"><div className="px-center"><A.Mark tile size={40} className="boot-mark" /></div></div>;
   return (
     <div className="px">
-      <ToastHost className="px-toasts">
+      <ToastHost placement="contained">
         <Ctx.Provider value={{ init, reload: load, setInit }}>
           <Gate />
         </Ctx.Provider>
@@ -72,11 +72,10 @@ function Main() {
 
   if (top && top.v === "detail") return <Detail id={top.id} onBack={back} onChanged={reload} onGone={() => { back(); reload(); }} />;
   if (top && top.v === "new") return <NewLogin onBack={back} onSaved={async (it) => { setStack([]); await reload(); push({ title: "Saved " + it.title + " to " + spaceLabel(it.space || "") }); }} />;
-  if (top && top.v === "passkeys") return <Passkeys onBack={back} onOpen={(id) => go({ v: "detail", id })} />;
 
   return (
     <>
-      <Head space={space} setSpace={setSpace} onNew={() => go({ v: "new" })} onLock={lock} onPasskeys={() => go({ v: "passkeys" })} />
+      <Head space={space} setSpace={setSpace} onNew={() => go({ v: "new" })} onLock={lock} />
       <div className="px-tabs">
         <A.Tabs label="Sections" value={tab} onChange={setTab} items={[
           { value: "site", label: "This site", count: init.tab && init.tab.web ? matches.length : undefined },
@@ -95,7 +94,7 @@ function Main() {
   );
 }
 
-function Head({ space, setSpace, onNew, onLock, onPasskeys }) {
+function Head({ space, setSpace, onNew, onLock }) {
   const { init, reload } = usePopup();
   const push = useToast();
   const count = (id) => String(init.items.filter((i) => id === "all" || (i.space || "") === id).length);
@@ -117,7 +116,6 @@ function Head({ space, setSpace, onNew, onLock, onPasskeys }) {
         <A.IconButton icon="plus" label="New login" size="sm" onClick={onNew} />
         <A.IconButton icon="lock" label="Lock vault" size="sm" onClick={onLock} />
         <A.Menu align="end" width={248} label="More" trigger={<A.IconButton icon="ellipsis" label="More" size="sm" />} items={[
-          { label: "Passkeys", icon: "fingerprint", onSelect: onPasskeys },
           { label: "Extension settings", icon: "settings", onSelect: () => { send("open:options"); window.close(); } },
           host && { separator: true },
           host && { label: (paused ? "Resume APM on " : "Pause APM on ") + host, icon: paused ? "power" : "shield-off", onSelect: pause },

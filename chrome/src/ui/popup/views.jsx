@@ -1,17 +1,16 @@
-import { A, cx, n, Overline, useToast, copiedToast, errorText, spaceLabel, LiveCode, SecretRow, Colorized } from "../common/kit.jsx";
+import { A, cx, n, useToast, copiedToast, errorText, spaceLabel, servedCode } from "../common/kit.jsx";
 import { send } from "../common/rpc.js";
 import { usePopup } from "./ctx.js";
 import { getType, typeIcon, SECRET_KINDS } from "../../shared/types.js";
-import { agoLong, date, ago } from "../../shared/time.js";
+import { agoLong, date } from "../../shared/time.js";
 import { generate, optionsStrength, GEN_DEFAULTS } from "../../shared/gen.js";
 import { parseUrl, baseDomain } from "../../shared/domain.js";
 
-function SubHead({ title, onBack, menu, end }) {
+function SubHead({ title, onBack, menu }) {
   return (
     <header className="px-head sub">
       <A.IconButton icon="arrow-left" label="Back" size="sm" onClick={onBack} />
       <span className="sub-title">{title}</span>
-      {end}
       {menu && <A.Menu align="end" width={232} label="Item actions" trigger={<A.IconButton icon="ellipsis" label="Item actions" size="sm" />} items={menu} />}
     </header>
   );
@@ -84,11 +83,10 @@ export function Detail({ id, onBack, onChanged, onGone }) {
     if (k in secrets) {
       if (!secrets[k]) continue;
       if (def.kind === "totp") continue;
-      const colorize = def.kind === "password" || (def.kind === "secret" && !def.mono);
       rows.push(
-        <SecretRow key={k} label={def.label} length={secrets[k]} mono={def.mono || def.kind === "secretBlock"} colorize={colorize} reveal={reveal(k)} copy={copySecret(k, def.label)}>
+        <A.SecretField key={k} label={def.label} secret multiline={def.kind === "secretBlock"} length={secrets[k]} onReveal={reveal(k)} copy={copySecret(k, def.label)}>
           {isLogin && k === "password" && it.health && <A.StrengthMeter score={it.health.score} bits={it.health.bits} />}
-        </SecretRow>
+        </A.SecretField>
       );
       continue;
     }
@@ -104,7 +102,7 @@ export function Detail({ id, onBack, onChanged, onGone }) {
     rows.splice(isLogin ? Math.min(2, rows.length) : 0, 0,
       <div className="apm-sf" key="totp">
         <div className="apm-sf-label"><span>One-time code</span></div>
-        <div className="apm-sf-body"><LiveCode fetcher={() => send("totp:get", { id: it.id })} deps={[it.id]} /></div>
+        <div className="apm-sf-body"><A.TotpCode key={it.id} load={servedCode(() => send("totp:get", { id: it.id }))} /></div>
         <div className="apm-sf-actions"><A.IconButton icon="copy" label="Copy one-time code" size="sm" onClick={async () => copiedToast(push, "one-time code", await send("copy:totp", { id: it.id }))} /></div>
       </div>
     );
@@ -197,7 +195,7 @@ function Sites({ it, tab, onChanged }) {
   };
   return (
     <section className="sect">
-      <Overline count={list.length || undefined} action={!adding && <button type="button" className="ovl-action" onClick={() => { setAdding(true); setErr(null); }}><A.Icon name="plus" size={12} />Add</button>}>Websites</Overline>
+      <A.Overline count={list.length || undefined} action={!adding && { label: "Add", icon: "plus", onClick: () => { setAdding(true); setErr(null); } }}>Websites</A.Overline>
       <div className="sites">
         {list.map((u) => {
           const href = hrefOf(u);
@@ -286,63 +284,6 @@ export function NewLogin({ onBack, onSaved }) {
       <div className="px-bar">
         <A.Button variant="ghost" onClick={onBack}>Cancel</A.Button>
         <A.Button variant="primary" block type="submit" form="new-login" loading={busy}>Save login</A.Button>
-      </div>
-    </div>
-  );
-}
-
-export function Passkeys({ onBack, onOpen }) {
-  const push = useToast();
-  const [q, setQ] = React.useState("");
-  const [list, setList] = React.useState(null);
-  const [renaming, setRenaming] = React.useState(null);
-  const [removing, setRemoving] = React.useState(null);
-  const [draft, setDraft] = React.useState("");
-  const load = React.useCallback(async () => {
-    const r = await send("passkeys:list");
-    setList(r.ok ? r.passkeys || [] : []);
-    if (!r.ok) push({ title: errorText(r), tone: "danger" });
-  }, []);
-  React.useEffect(() => { load(); }, [load]);
-  const all = (list || []).filter((p) => !q || [p.rpId, p.userName, p.entryName, p.label].join(" ").toLowerCase().includes(q.toLowerCase()));
-  return (
-    <div className="px-sub">
-      <SubHead title="Passkeys" onBack={onBack} end={list ? <span className="sub-count">{list.length}</span> : null} />
-      <div className="px-body">
-        <div className="stack tight">
-          <A.SearchField size="sm" value={q} onChange={setQ} placeholder="Search passkeys" shortcut={null} />
-          {!list && <div className="px-center"><A.Spinner /></div>}
-          {all.map((p) => (
-            <div key={p.credentialId} className="pk-item">
-              {renaming === p.credentialId ? (
-                <form className="pk-rename" onSubmit={async (e) => { e.preventDefault(); const r = await send("passkeys:rename", { credentialId: p.credentialId, label: draft }); setRenaming(null); if (r.ok) { push({ title: "Renamed passkey" }); load(); } else push({ title: errorText(r), tone: "danger" }); }}>
-                  <A.Input id={"rn-" + p.credentialId.slice(0, 8)} size="sm" value={draft} autoFocus maxLength={120} placeholder="MacBook Pro" onChange={(e) => setDraft(e.target.value)} />
-                  <A.Button size="sm" variant="ghost" onClick={() => setRenaming(null)}>Cancel</A.Button>
-                  <A.Button size="sm" variant="primary" type="submit" disabled={!draft.trim()}>Save</A.Button>
-                </form>
-              ) : (
-                <div className="pk-row">
-                  <A.ItemIcon icon="fingerprint" />
-                  <span className="row-text"><span className="row-title">{p.rpId}{p.label ? " · " + p.label : ""}</span><span className="row-sub">{p.userName || "No user name"} · in {p.entryName}, {spaceLabel(p.space || "")}</span></span>
-                  <span className="row-time">{p.lastUsedAt ? ago(typeof p.lastUsedAt === "number" ? p.lastUsedAt : Date.parse(p.lastUsedAt)) : "new"}</span>
-                  <A.Menu align="end" width={200} label="Passkey actions" trigger={<A.IconButton icon="ellipsis" label="Passkey actions" size="xs" />} items={[
-                    { label: "Rename", icon: "pencil", onSelect: () => { setDraft(p.label || ""); setRenaming(p.credentialId); } },
-                    p.entryId && { label: "Open " + p.entryName, icon: "arrow-right", onSelect: () => onOpen(p.entryId) },
-                    { separator: true },
-                    { label: "Remove", icon: "trash-2", danger: true, onSelect: () => setRemoving(p.credentialId) }
-                  ]} />
-                </div>
-              )}
-              {removing === p.credentialId && (
-                <A.Callout tone="danger" icon="trash-2" title={"Remove the passkey for " + p.rpId + "?"} action={<><A.Button size="sm" variant="ghost" onClick={() => setRemoving(null)}>Cancel</A.Button><A.Button size="sm" variant="danger" onClick={async () => { const r = await send("passkeys:remove", { credentialId: p.credentialId }); setRemoving(null); if (r.ok) { push({ title: "Removed passkey for " + p.rpId, tone: "neutral", icon: "trash-2" }); load(); } else push({ title: errorText(r), tone: "danger" }); }}>Remove</A.Button></>}>
-                  {p.rpId} still trusts it. Remove it in the site's security settings too.
-                </A.Callout>
-              )}
-            </div>
-          ))}
-          {list && !all.length && <A.EmptyState icon="fingerprint" title={list.length ? "No passkeys match" : "No passkeys yet"}>{list.length ? "Search looks at sites, user names and items." : "When a site offers to create a passkey, APM saves it to your vault instead of this browser."}</A.EmptyState>}
-          <p className="hint mono-small">ES256 · P-256 keys that never leave the APM app</p>
-        </div>
       </div>
     </div>
   );

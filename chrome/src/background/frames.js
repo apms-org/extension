@@ -20,7 +20,7 @@ export function noteFrame(sender, info) {
   if (!tabs.has(tabId)) tabs.set(tabId, new Map());
   const frames = tabs.get(tabId);
   const prev = frames.get(sender.frameId);
-  const rec = Object.assign({ frameId: sender.frameId, url: sender.url, origin: originOf(sender), at: Date.now() }, prev && prev.url === sender.url ? { focus: prev.focus } : {}, info || {});
+  const rec = Object.assign({ frameId: sender.frameId, url: sender.url, origin: originOf(sender), doc: sender.documentId || "", at: Date.now() }, prev && prev.url === sender.url ? { focus: prev.focus } : {}, info || {});
   frames.set(sender.frameId, rec);
   return rec;
 }
