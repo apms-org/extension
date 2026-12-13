@@ -7,6 +7,6 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "zip": "node scripts/build.mjs --zip",
-    "lint": "node scripts/build.mjs && npx --yes web-ext@8 lint --source-dir dist"
+    "lint": "node scripts/build.mjs && pnpm dlx web-ext@8 lint --source-dir dist"
   }
 }

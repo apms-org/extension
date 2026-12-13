@@ -7,8 +7,8 @@ The extension never opens `vault.dat` and never holds your master password or a 
 ## Install
 
 ```sh
-npm install
-npm run build
+pnpm install
+pnpm build
 ```
 
 Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick `extension/chrome/dist`.
@@ -34,12 +34,12 @@ Open the APM app, or run `pm extension link` once in a terminal. The extension f
 ## Develop
 
 ```sh
-npm run build:watch        # rebuild on change
-npm test                   # unit tests for matching, generator, settings, encoding
-npm run ds:sync            # copy the design system from ../design-system into vendor/
-npm run icons              # render the toolbar icons
-npm run zip                # dist plus apm-extension-<version>.zip
+pnpm build:watch   # rebuild on change
+pnpm test          # unit tests for matching, generator, settings, encoding
+pnpm ds:sync       # copy the design system from ../design-system into vendor/
+pnpm icons         # render the toolbar icons
+pnpm zip           # dist plus apm-extension-<version>.zip
 node scripts/build.mjs --port=41533 --out=/tmp/apm-ext   # a build that looks for APM on another port
 ```
 
-The UI uses the APM design system (`vendor/design-system`) with React from the same folder. The styles for every surface (the popup, the menu on the page, the prompts, the passkey sheets and the options page) come from the design system's `patterns/extension.css`; `src/ui/css/ui.css` only sizes the pages. Change a surface in the design system, then run `npm run ds:sync`. Nothing is fetched from the network.
+The UI uses the APM design system (`vendor/design-system`) with React from the same folder. The styles for every surface (the popup, the menu on the page, the prompts, the passkey sheets and the options page) come from the design system's `patterns/extension.css`; `src/ui/css/ui.css` only sizes the pages. Change a surface in the design system, then run `pnpm ds:sync`. Nothing is fetched from the network.

@@ -21,7 +21,7 @@ const JSX = { jsx: { runtime: "classic", pragma: "React.createElement", pragmaFr
 function markSource() {
   const s = fs.readFileSync(path.join(vendor, "bundle.js"), "utf8");
   const at = s.indexOf("const MARK=");
-  if (at < 0) throw new Error("MARK not found in vendor/design-system/bundle.js. Run npm run ds:sync.");
+  if (at < 0) throw new Error("MARK not found in vendor/design-system/bundle.js. Run pnpm ds:sync.");
   const i = s.indexOf("{", at);
   let depth = 0;
   let j = i;
@@ -126,7 +126,7 @@ function copy(from, to) {
 }
 
 function statics() {
-  if (!fs.existsSync(path.join(vendor, "extension.css"))) throw new Error("extension.css not found in vendor/design-system. Run npm run ds:sync.");
+  if (!fs.existsSync(path.join(vendor, "extension.css"))) throw new Error("extension.css not found in vendor/design-system. Run pnpm ds:sync.");
   fs.mkdirSync(dist, { recursive: true });
   copy(path.join(vendor, "tokens.css"), path.join(dist, "tokens.css"));
   copy(path.join(vendor, "bundle.css"), path.join(dist, "ds.css"));

@@ -5,11 +5,11 @@ The Firefox extension is built from the Chrome code in `../chrome`. This folder 
 ## Build
 
 ```sh
-cd ../chrome && npm install
+cd ../chrome && pnpm install
 cd ../firefox
-npm run build   # dist/ from ../chrome with the Firefox manifest
-npm run lint    # Mozilla's web-ext lint on dist/
-npm run zip     # apm-firefox-<version>.zip for addons.mozilla.org
+pnpm build   # dist/ from ../chrome with the Firefox manifest
+pnpm lint    # Mozilla's web-ext lint on dist/
+pnpm zip     # apm-firefox-<version>.zip for addons.mozilla.org
 ```
 
 Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and pick `dist/manifest.json`. Firefox removes temporary add-ons when it quits.
