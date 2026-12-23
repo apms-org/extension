@@ -3,7 +3,7 @@
   "productName": "APM for Firefox",
   "private": true,
   "type": "module",
-  "author": "aaravmaloo",
+  "author": "aaravmaloo <aaravmaloo06@gmail.com>",
   "scripts": {
     "build": "node scripts/build.mjs",
     "zip": "node scripts/build.mjs --zip",

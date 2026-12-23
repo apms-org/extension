@@ -5,7 +5,7 @@
   "description": "Fill logins, one-time codes and passkeys from your APM vault.",
   "private": true,
   "type": "module",
-  "author": "aaravmaloo",
+  "author": "aaravmaloo <aaravmaloo06@gmail.com>",
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:watch": "node scripts/build.mjs --watch",

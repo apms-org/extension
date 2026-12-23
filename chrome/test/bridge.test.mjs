@@ -53,7 +53,7 @@ test("falls back to pm over native messaging when the app is closed", async () =
   const b = await load();
   const r = await b.get("/api/status");
   assert.deepEqual(r, { ok: true, unlocked: false });
-  assert.equal(env.name, "dev.apm.bridge");
+  assert.equal(env.name, "com.aaravmaloo.apm.bridge");
   const sent = env.posted[0];
   assert.equal(sent.method, "GET");
   assert.equal(sent.path, "/api/status");

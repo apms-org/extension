@@ -64,6 +64,8 @@ function manifest() {
     name: "APM",
     short_name: "APM",
     version: pkg.version,
+    author: { email: "aaravmaloo06@gmail.com" },
+    homepage_url: "https://apmwebsite.vercel.app",
     description: pkg.description,
     key: key.key,
     minimum_chrome_version: "116",

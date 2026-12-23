@@ -20,7 +20,7 @@ export const RULES = { fill: "Never fill", save: "Never save", both: "Never fill
 
 export const PORT = 41417;
 
-export const NATIVE_HOST = "dev.apm.bridge";
+export const NATIVE_HOST = "com.aaravmaloo.apm.bridge";
 
 export const LINK_CMD = "pm extension link";
 
