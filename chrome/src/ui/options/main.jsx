@@ -299,13 +299,10 @@ function PasskeySettings() {
 }
 
 function Security() {
-  const { st } = useOpt();
-  const clip = st.settings && st.settings.clipboard;
   return (
     <>
       <Head title="Security">These follow your APM settings where they overlap.</Head>
       <Group>
-        <A.SettingRow title="Clear the clipboard after" description="Set in APM. Applies to passwords, keys and codes copied from the extension."><span className="mono">{clip ? (clip === "0" || clip === "never" ? "Never" : clip + "s") : st.unlocked ? "30s" : "Unlock to see"}</span></A.SettingRow>
         <A.SettingRow title="Lock with APM" description="The extension locks the moment APM locks. This cannot be turned off."><A.Badge tone="neutral" icon="lock">Always</A.Badge></A.SettingRow>
         <Toggle k="lockOnClose" title="Lock APM when Chrome closes" description="Locks the vault when the last Chrome window closes." />
         <Toggle k="neverHttp" title="Never fill on http:// pages" description="Unencrypted pages can be read on the network. Localhost is always allowed." />
@@ -424,7 +421,7 @@ function About() {
     ["storage", "Keeps the pairing token, your extension settings and excluded sites."],
     ["activeTab", "Lets the toolbar popup and shortcuts work on the page you are on."],
     ["contextMenus", "Adds APM to the right-click menu on text fields."],
-    ["offscreen, clipboardWrite, clipboardRead", "Copies secrets and clears the clipboard later, only if it still holds what APM copied."],
+    ["offscreen, clipboardWrite", "Copies secrets."],
     ["alarms", "Checks once a minute whether APM is running and locked."],
     ["All sites", "Finds login forms so APM can fill them. Nothing on the page is sent anywhere but the APM app."],
     ["127.0.0.1", "Talks to the APM app on this computer. No other host is contacted."]

@@ -71,7 +71,7 @@ function manifest() {
     action: { default_title: "APM", default_popup: "popup.html", default_icon: { 16: "icons/locked-16.png", 32: "icons/locked-32.png", 48: "icons/locked-48.png" } },
     options_ui: { page: "options.html", open_in_tab: true },
     background: { service_worker: "background.js", type: "module" },
-    permissions: ["storage", "activeTab", "contextMenus", "offscreen", "alarms", "clipboardWrite", "clipboardRead", "nativeMessaging"],
+    permissions: ["storage", "activeTab", "contextMenus", "offscreen", "alarms", "clipboardWrite", "nativeMessaging"],
     host_permissions: ["http://127.0.0.1/*"],
     content_scripts: [
       { matches: ["<all_urls>"], js: ["relay.js"], run_at: "document_start", all_frames: true, match_about_blank: true },

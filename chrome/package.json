@@ -1,7 +1,7 @@
 {
   "name": "apm-extension",
   "productName": "APM for Chrome",
-  "version": "1.0.0",
+  "version": "12.0.0",
   "description": "Fill logins, one-time codes and passkeys from your APM vault.",
   "private": true,
   "type": "module",

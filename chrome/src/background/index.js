@@ -1,10 +1,10 @@
 import { get, post, enc, setToken, loadToken, clientName, getPort, setPort, pairedAt, transport } from "./bridge.js";
 import { getStatus, setStatus, getItems, getSettings, setSettings, getExcluded, setExcluded, getGen, setGen, getSpace, setSpace, invalidate, onStatusChange, blocks, ruleFor, pauseSite, resumeSite, stateKey, cachedItems } from "./state.js";
 import { isExtPage, isContent, noteFrame, framesOf, topFrame, forgetTab, resetTab, allTabIds, newSession, getSession, dropSession, attachPort, toFrame, toPort, sessionsOf } from "./frames.js";
-import { fillItem, fillBest, fillPassword, generateAndFill, fillOtp, otpItemFor, totpFor, matchesFor, orderForTab, gateFor, clipSeconds, copyOtpForTab, forgetTabFill, lastFillOf } from "./autofill.js";
+import { fillItem, fillBest, fillPassword, generateAndFill, fillOtp, otpItemFor, totpFor, matchesFor, orderForTab, gateFor, copyOtpForTab, forgetTabFill, lastFillOf } from "./autofill.js";
 import { onSubmitted, onPage, onSeen, onLost, promptInit, promptAction, forget as forgetPrompt } from "./save.js";
 import { onRelay, onRelayGone, sheetInit, sheetAction, conditionalFor, conditionalPick, passkeyView, onConditional } from "./passkeys.js";
-import { copy, clearIfUnchanged } from "./clipboard.js";
+import { copy } from "./clipboard.js";
 import { iconsFor, withIcons, clearIcons } from "./icons.js";
 import { startPairing, pollOnce, pairState, whenPaired, cancelPairing } from "./pairing.js";
 import { loginsFor, parseUrl, otherItemsFor, isWebPage, baseDomain, stripWww } from "../shared/domain.js";
@@ -252,23 +252,20 @@ async function extApi(msg, sender) {
       return { ok: true, username: "" };
     }
     case "copy": {
-      const st = await getStatus();
-      const ok = await copy(String(msg.text == null ? "" : msg.text), msg.secret ? clipSeconds(st) : 0);
-      return ok ? { ok: true, clearIn: msg.secret ? clipSeconds(st) : 0 } : { ok: false, code: "clipboard", error: "Chrome did not allow the copy. Try again." };
+      const ok = await copy(msg.text);
+      return ok ? { ok: true } : { ok: false, code: "clipboard", error: "Chrome did not allow the copy. Try again." };
     }
     case "copy:reveal": {
       const r = await post("/api/items/" + enc(msg.id) + "/reveal", { key: msg.key });
       if (!r.ok) return r;
-      const st = await getStatus();
-      const ok = await copy(String(r.value || ""), clipSeconds(st));
-      return ok ? { ok: true, clearIn: clipSeconds(st) } : { ok: false, code: "clipboard", error: "Chrome did not allow the copy. Try again." };
+      const ok = await copy(r.value || "");
+      return ok ? { ok: true } : { ok: false, code: "clipboard", error: "Chrome did not allow the copy. Try again." };
     }
     case "copy:totp": {
       const r = await totpFor(msg.id);
       if (!r.ok) return r;
-      const st = await getStatus();
-      await copy(r.code.code, clipSeconds(st));
-      return { ok: true, code: r.code.code, clearIn: clipSeconds(st) };
+      await copy(r.code.code);
+      return { ok: true, code: r.code.code };
     }
     case "settings:get": return { ok: true, settings: await getSettings() };
     case "settings:set": { const s = await setSettings(msg.patch); broadcastSettings(); return { ok: true, settings: s }; }
@@ -459,8 +456,7 @@ async function sessionAction(s, msg) {
     try { await chrome.action.openPopup(); return { ok: true }; } catch (e) { return { ok: false, code: "popup", error: "Click the APM icon in the toolbar." }; }
   }
   if (msg.t === "copy") {
-    const st = await getStatus();
-    const ok = await copy(String(msg.text || ""), msg.secret ? clipSeconds(st) : 0);
+    const ok = await copy(msg.text || "");
     return { ok };
   }
   if (s.kind === "menu") return menuAction(s, msg);
@@ -579,7 +575,6 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 });
 
 chrome.alarms.onAlarm.addListener((a) => {
-  if (a.name === "apm-clip") clearIfUnchanged();
   if (a.name === "apm-status") getStatus(true).then((st) => { if (!st.paired && st.reachable) startPairing(false); });
 });
 

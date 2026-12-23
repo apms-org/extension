@@ -12,11 +12,6 @@ const pendingOtp = new Map();
 const generated = new Map();
 const GKEY = (tabId) => "apm.gen." + tabId;
 
-export const clipSeconds = (st) => {
-  const v = Number(st && st.settings && st.settings.clipboard);
-  return Number.isFinite(v) && v >= 0 ? v : 30;
-};
-
 export async function pwHash(pw) {
   return toB64u(await sha256("apm-fill:" + String(pw || "")));
 }
@@ -112,7 +107,7 @@ export async function fillItem(o) {
     pendingOtp.set(tabId, { itemId, until: Date.now() + 180000 });
     if (s.fillTotpAfterLogin) {
       const st = await getStatus();
-      if (await copy(r.totp.code, clipSeconds(st))) totp = "copied";
+      if (await copy(r.totp.code)) totp = "copied";
     }
   }
   return { ok: true, filled: res.filled || {}, totp, title: item.title, username: r.username || "" };
@@ -179,7 +174,7 @@ export async function generateAndFill(tabId) {
   const r = await fillPassword(tabId, value);
   if (!r.ok) return r;
   const st = await getStatus();
-  await copy(value, clipSeconds(st));
+  await copy(value);
   return { ok: true, value };
 }
 
@@ -220,6 +215,6 @@ export async function copyOtpForTab(tabId) {
   const r = await totpFor(it.id);
   if (!r.ok) return r;
   const st = await getStatus();
-  await copy(r.code.code, clipSeconds(st));
+  await copy(r.code.code);
   return { ok: true, title: it.title };
 }

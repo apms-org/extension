@@ -22,7 +22,7 @@ export function ToastHost({ children, placement }) {
 
 export function copiedToast(push, what, r) {
   if (!r || !r.ok) { push({ title: (r && r.error) || "Could not copy " + what, tone: "danger" }); return; }
-  push(r.clearIn ? { title: "Copied " + what, countdown: r.clearIn } : { title: "Copied " + what });
+  push({ title: "Copied " + what });
 }
 
 // TotpCode's load wants {code, next, step, period, now}; the background answers {ok, now, code: {...}}.
